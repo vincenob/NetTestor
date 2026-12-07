@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NetTestor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Palette: cool steel neutrals, one teal accent, semantic ok/cancel colors. */
+    --bg: #eef1f4;
+    --surface: #ffffff;
+    --ink: #17222b;
+    --muted: #5b6b78;
+    --line: #d3dae1;
+    --accent: #0f7f8c;
+    --accent-ink: #ffffff;
+    --ok: #2e7d4f;
+    --ok-bg: #e4f3ea;
+    --cancel: #b3401f;
+    --cancel-bg: #fbe9e2;
+    --log-bg: #1a2530;
+    --log-ink: #d9e2ea;
+    --log-dim: #7f90a0;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* Layout: one column, phone first, controls above the live log, result card at the end. */
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0f161c;
+      --surface: #182229;
+      --ink: #e6edf3;
+      --muted: #94a5b3;
+      --line: #2b3a46;
+      --accent: #3fb6c3;
+      --accent-ink: #06181b;
+      --ok: #5fcf8d;
+      --ok-bg: #16352a;
+      --cancel: #f0865f;
+      --cancel-bg: #3c2219;
+      --log-bg: #0a1016;
+      --log-ink: #d9e2ea;
+      --log-dim: #6f8190;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f161c;
+    --surface: #182229;
+    --ink: #e6edf3;
+    --muted: #94a5b3;
+    --line: #2b3a46;
+    --accent: #3fb6c3;
+    --accent-ink: #06181b;
+    --ok: #5fcf8d;
+    --ok-bg: #16352a;
+    --cancel: #f0865f;
+    --cancel-bg: #3c2219;
+    --log-bg: #0a1016;
+    --log-ink: #d9e2ea;
+    --log-dim: #6f8190;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+    display: grid;
+    gap: 16px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  header p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    max-width: 38em;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 400px) { .fields { grid-template-columns: 1fr; } }
+  label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 500; }
+  label span.hint { font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+  input[type="number"] {
+    font: inherit;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    width: 100%;
+    min-height: 48px;
+  }
+  input:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button.primary {
+    flex: 1;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--line);
+    flex: none;
+  }
+  .dot.running { background: var(--accent); animation: pulse 1s infinite; }
+  .dot.done { background: var(--ok); }
+  .dot.cancelled { background: var(--cancel); }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .dot.running { animation: none; } }
+
+  .log {
+    background: var(--log-bg);
+    color: var(--log-ink);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.55;
+    border-radius: 10px;
+    padding: 12px 14px;
+    min-height: 160px;
+    max-height: 45vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+  }
+  .log .t { color: var(--log-dim); }
+  .log .ok { color: var(--ok); }
+  .log .bad { color: var(--cancel); }
+  .log .empty { color: var(--log-dim); }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  td.num, th.num { text-align: right; font-family: var(--font-mono); }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.bad { background: var(--cancel-bg); color: var(--cancel); }
+
+  .summary { margin: 0; color: var(--ink); }
+  .summary strong { font-weight: 600; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+  pre.code {
+    margin: 10px 0 0;
+    padding: 12px;
+    background: var(--log-bg);
+    color: var(--log-ink);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  footer { color: var(--muted); font-size: 0.8rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NetTestor</h1>
+    <p>Runs the cancellation experiment from Program.cs in your browser. Each loop halves the timeout while the work still takes the same time. Watch where it gets cancelled.</p>
+  </header>
+
+  <section class="card" aria-labelledby="settings-h">
+    <h2 id="settings-h">Settings</h2>
+    <div class="fields">
+      <label for="timeout">Initial timeout
+        <input id="timeout" type="number" inputmode="numeric" min="1" step="100" value="3000">
+        <span class="hint">ms, halved after each loop</span>
+      </label>
+      <label for="work">Work duration
+        <input id="work" type="number" inputmode="numeric" min="1" step="100" value="1000">
+        <span class="hint">ms per Task.Delay</span>
+      </label>
+    </div>
+    <div class="actions">
+      <button id="run" class="primary" type="button">Run</button>
+      <button id="clear" type="button">Clear</button>
+    </div>
+    <div class="status"><span id="dot" class="dot"></span><span id="status">Idle. Press Run to start.</span></div>
+  </section>
+
+  <section class="card" aria-labelledby="log-h">
+    <h2 id="log-h">Console</h2>
+    <div id="log" class="log" aria-live="polite"><span class="empty">Output appears here, like the console app.</span></div>
+  </section>
+
+  <section class="card" aria-labelledby="result-h">
+    <h2 id="result-h">Result</h2>
+    <p id="summary" class="summary">No run yet. With the defaults, the timeout goes 3000, 1500, 750 ms while each step takes 1000 ms, so the third step is cancelled.</p>
+    <div id="table-wrap" style="overflow-x:auto; margin-top:12px;"></div>
+    <details>
+      <summary>What the original C# does</summary>
+<pre class="code">var cts = new CancellationTokenSource();
+int timeout = 3000;
+cts.CancelAfter(timeout);
+while (await DoSomething(cts.Token))
+{
+    timeout = timeout / 2;
+    cts.CancelAfter(timeout);
+}
+
+async Task&lt;bool&gt; DoSomething(CancellationToken ct)
+{
+    Console.WriteLine($"{DateTime.Now} ***Doing Something***");
+    await Task.Delay(1000, ct);
+    return true;
+}</pre>
+    </details>
+  </section>
+
+  <footer>Timings come from your phone's timers, so expect a few ms of drift.</footer>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const logEl = $('log'), statusEl = $('status'), dotEl = $('dot');
+  const runBtn = $('run'), clearBtn = $('clear');
+  const summaryEl = $('summary'), tableWrap = $('table-wrap');
+  let running = false;
+
+  function stamp() {
+    const d = new Date();
+    const p = (n, w = 2) => String(n).padStart(w, '0');
+    return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(),3)}`;
+  }
+
+  function log(text, cls) {
+    if (logEl.querySelector('.empty')) logEl.textContent = '';
+    const line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = text;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function setStatus(text, state) {
+    statusEl.textContent = text;
+    dotEl.className = 'dot' + (state ? ' ' + state : '');
+  }
+
+  // Mirrors CancellationTokenSource.CancelAfter: a resettable timer that aborts a controller.
+  function makeCts() {
+    const ctrl = new AbortController();
+    let timer = null;
+    return {
+      signal: ctrl.signal,
+      cancelAfter(ms) {
+        if (timer) clearTimeout(timer);
+        if (ctrl.signal.aborted) return;
+        timer = setTimeout(() => ctrl.abort(), ms);
+      },
+      dispose() { if (timer) clearTimeout(timer); }
+    };
+  }
+
+  // Mirrors Task.Delay(ms, token): resolves after ms, rejects if the token fires first.
+  function delay(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) return reject(new Error('TaskCanceledException'));
+      const t = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+      function onAbort() { clearTimeout(t); reject(new Error('TaskCanceledException')); }
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  function renderTable(rows) {
+    if (!rows.length) { tableWrap.innerHTML = ''; return; }
+    const tr = rows.map(r => `
+      <tr>
+        <td class="num">${r.i}</td>
+        <td class="num">${r.timeout}</td>
+        <td class="num">${r.work}</td>
+        <td class="num">${r.elapsed}</td>
+        <td><span class="pill ${r.ok ? 'ok' : 'bad'}">${r.ok ? 'completed' : 'cancelled'}</span></td>
+      </tr>`).join('');
+    tableWrap.innerHTML = `<table>
+      <thead><tr><th class="num">Loop</th><th class="num">Timeout ms</th><th class="num">Work ms</th><th class="num">Took ms</th><th>Outcome</th></tr></thead>
+      <tbody>${tr}</tbody></table>`;
+  }
+
+  async function run() {
+    if (running) return;
+    const initial = Math.max(1, parseInt($('timeout').value, 10) || 3000);
+    const work = Math.max(1, parseInt($('work').value, 10) || 1000);
+    running = true;
+    runBtn.disabled = true;
+    runBtn.textContent = 'Running…';
+    tableWrap.innerHTML = '';
+    summaryEl.textContent = 'Running…';
+    setStatus('Running', 'running');
+    log('Running...');
+
+    const cts = makeCts();
+    const rows = [];
+    let timeout = initial;
+    let i = 0;
+    let cancelledAt = null;
+    cts.cancelAfter(timeout);
+    try {
+      while (true) {
+        i++;
+        const t0 = performance.now();
+        log(`${stamp()} ***Doing Something***`);
+        try {
+          await delay(work, cts.signal);
+          const took = Math.round(performance.now() - t0);
+          rows.push({ i, timeout, work, elapsed: took, ok: true });
+          log(`    completed in ${took} ms (timeout was ${timeout} ms)`, 'ok');
+        } catch (e) {
+          const took = Math.round(performance.now() - t0);
+          rows.push({ i, timeout, work, elapsed: took, ok: false });
+          cancelledAt = { i, timeout, took };
+          log(`    TaskCanceledException after ${took} ms (timeout was ${timeout} ms)`, 'bad');
+          throw e;
+        }
+        timeout = Math.floor(timeout / 2);
+        if (timeout < 1) {
+          // Integer division in C# reaches 0, and CancelAfter(0) cancels immediately.
+          cts.cancelAfter(0);
+          timeout = 0;
+        } else {
+          cts.cancelAfter(timeout);
+        }
+        renderTable(rows);
+        if (i > 60) break; // safety stop, never reached with sane inputs
+      }
+    } catch (e) {
+      // Program.cs swallows the exception with an empty catch.
+    } finally {
+      cts.dispose();
+    }
+    log('Done');
+    renderTable(rows);
+
+    if (cancelledAt) {
+      const okCount = rows.filter(r => r.ok).length;
+      summaryEl.innerHTML = `<strong>${okCount}</strong> step${okCount === 1 ? '' : 's'} completed, then loop <strong>${cancelledAt.i}</strong> was cancelled: its timeout had dropped to <strong>${cancelledAt.timeout} ms</strong>, below the <strong>${work} ms</strong> the work needs.`;
+      setStatus(`Done. Cancelled on loop ${cancelledAt.i}.`, 'cancelled');
+    } else {
+      summaryEl.textContent = 'Stopped by the safety limit without a cancellation.';
+      setStatus('Done.', 'done');
+    }
+    running = false;
+    runBtn.disabled = false;
+    runBtn.textContent = 'Run';
+  }
+
+  runBtn.addEventListener('click', run);
+  clearBtn.addEventListener('click', () => {
+    if (running) return;
+    logEl.innerHTML = '<span class="empty">Output appears here, like the console app.</span>';
+    tableWrap.innerHTML = '';
+    summaryEl.textContent = 'Cleared. Press Run to start again.';
+    setStatus('Idle. Press Run to start.', '');
+  });
+})();
+</script>
+</body>
+</html>
