@@ -359,10 +359,18 @@ async Task&lt;bool&gt; DoSomething(CancellationToken ct)
       <tbody>${tr}</tbody></table>`;
   }
 
+  // Reads a number input in full (so 1e3 is 1000, not 1), rounds to whole ms, and falls back to the default.
+  function readMs(input, fallback) {
+    let n = input.valueAsNumber;
+    if (!Number.isFinite(n)) n = Number(input.value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.max(1, Math.round(n));
+  }
+
   async function run() {
     if (running) return;
-    const initial = Math.max(1, parseInt($('timeout').value, 10) || 3000);
-    const work = Math.max(1, parseInt($('work').value, 10) || 1000);
+    const initial = readMs($('timeout'), 3000);
+    const work = readMs($('work'), 1000);
     running = true;
     runBtn.disabled = true;
     runBtn.textContent = 'Running…';
