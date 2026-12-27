@@ -42,6 +42,7 @@ canvas { width: 100%; display: block; border-radius: 6px; background: #0f1317; c
 code { font-family: var(--mono); background: #0f1317; padding: 1px 4px; border-radius: 3px; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td:nth-child(6) { white-space: normal; max-width: 160px; }
 th { color: var(--muted); font-weight: 500; }
 tr.selected td { background: #1f2b31; }
 tr.rejected td { opacity: .5; }

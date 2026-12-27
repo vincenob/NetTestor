@@ -108,10 +108,11 @@
   }
 
   // ---------- timeline ----------
-  const PAD = 40, RULER = 18;
+  const PAD_CSS = 20, RULER = 18;
+  const PAD = () => PAD_CSS * devicePixelRatio;
   const dur = () => source()?.durationSeconds || state.features?.duration || 1;
-  const xOf = (t) => PAD + (t / dur()) * (canvas.width - 2 * PAD);
-  const tOf = (x) => Math.max(0, Math.min(dur(), ((x - PAD) / (canvas.width - 2 * PAD)) * dur()));
+  const xOf = (t) => PAD() + (t / dur()) * (canvas.width - 2 * PAD());
+  const tOf = (x) => Math.max(0, Math.min(dur(), ((x - PAD()) / (canvas.width - 2 * PAD())) * dur()));
 
   function draw() {
     const rect = canvas.getBoundingClientRect();
