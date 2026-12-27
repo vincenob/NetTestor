@@ -37,7 +37,7 @@ public sealed class Analyzer
         IProgress<AnalysisProgress>? progress, CancellationToken ct)
     {
         var project = File.Exists(projectPath) ? ProjectStore.Load(projectPath) : new Project();
-        project.InputPath = Path.GetFullPath(inputPath);
+        project.InputPath = Directory.Exists(inputPath) || File.Exists(inputPath) ? Path.GetFullPath(inputPath) : inputPath;
         project.Preset = preset;
         var cache = new FeatureCache(ProjectStore.ResolveCacheDir(project, projectPath));
 

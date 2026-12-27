@@ -1,6 +1,7 @@
 /* TakeSplitter review page. Plain JS, no build step. Talks to the local API in ReviewServer.cs. */
 (() => {
   const $ = (s) => document.querySelector(s);
+  const API = window.TAKESPLIT_API_BASE || '/api';
   const state = { project: null, sourceId: null, features: null, selectedTakeId: null, drag: null, exportJob: null };
 
   // ---------- helpers ----------
@@ -26,7 +27,7 @@
 
   // ---------- loading ----------
   async function loadProject(keepSelection = true) {
-    state.project = await api('GET', '/api/project');
+    state.project = await api('GET', `${API}/project`);
     $('#projectPath').textContent = state.project.path;
     const presetSel = $('#preset');
     if (!presetSel.options.length) {
@@ -63,8 +64,8 @@
     const hasProxy = state.project.hasProxies[s.id];
     $('#noProxy').hidden = hasProxy;
     video.hidden = !hasProxy;
-    video.src = hasProxy ? `/api/sources/${s.id}/proxy` : '';
-    try { state.features = await api('GET', `/api/sources/${s.id}/features?points=2000`); } catch { state.features = null; }
+    video.src = hasProxy ? `${API}/sources/${s.id}/proxy` : '';
+    try { state.features = await api('GET', `${API}/sources/${s.id}/features?points=2000`); } catch { state.features = null; }
     renderTakes(); draw();
   }
 
@@ -96,14 +97,14 @@
         if (act === 'play') { seek(t.startSeconds); video.play(); }
         if (act === 'confirm') await patch(t.id, { status: 'confirmed' });
         if (act === 'reject') await patch(t.id, { status: 'rejected' });
-        if (act === 'delete') { if (confirm(`Delete take T${t.number}?`)) { await api('DELETE', `/api/takes/${t.id}`); await loadProject(); } }
+        if (act === 'delete') { if (confirm(`Delete take T${t.number}?`)) { await api('DELETE', `${API}/takes/${t.id}`); await loadProject(); } }
       });
       tbody.append(tr);
     }
   }
   function select(id) { state.selectedTakeId = id; renderTakes(); draw(); }
   async function patch(id, body) {
-    try { await api('PUT', `/api/takes/${id}`, body); await loadProject(); draw(); }
+    try { await api('PUT', `${API}/takes/${id}`, body); await loadProject(); draw(); }
     catch (e) { toast(e.message); }
   }
 
@@ -205,18 +206,18 @@
   $('#setOut').onclick = () => { const t = selected(); const p = playhead(); if (t && p != null) patch(t.id, { endSeconds: p }); };
   $('#split').onclick = async () => {
     const t = selected(); const p = playhead(); if (!t || p == null) return toast('Select a take and place the playhead inside it');
-    try { await api('POST', `/api/takes/${t.id}/split?at=${p}`); await loadProject(); draw(); } catch (e) { toast(e.message); }
+    try { await api('POST', `${API}/takes/${t.id}/split?at=${p}`); await loadProject(); draw(); } catch (e) { toast(e.message); }
   };
   $('#mergeNext').onclick = async () => {
     const t = selected(); if (!t) return toast('Select a take');
-    try { await api('POST', `/api/takes/${t.id}/merge-next`); await loadProject(); draw(); } catch (e) { toast(e.message); }
+    try { await api('POST', `${API}/takes/${t.id}/merge-next`); await loadProject(); draw(); } catch (e) { toast(e.message); }
   };
   $('#newTake').onclick = async () => {
     const p = playhead(); if (p == null) return;
     const prev = takes().filter(t => t.endSeconds <= p).pop();
     const start = prev ? prev.endSeconds : 0;
     if (p - start < 0.5) return toast('Move the playhead further right');
-    try { await api('POST', `/api/sources/${state.sourceId}/takes`, { startSeconds: start, endSeconds: p }); await loadProject(); draw(); } catch (e) { toast(e.message); }
+    try { await api('POST', `${API}/sources/${state.sourceId}/takes`, { startSeconds: start, endSeconds: p }); await loadProject(); draw(); } catch (e) { toast(e.message); }
   };
 
   document.addEventListener('keydown', (e) => {
@@ -242,7 +243,7 @@
   // ---------- re-detect ----------
   $('#resegment').onclick = async () => {
     const body = { preset: $('#preset').value, cutThreshold: parseFloat($('#threshold').value), minTakeSeconds: parseFloat($('#minTake').value), minSilenceSeconds: parseFloat($('#minSilence').value), replaceReviewed: $('#replaceReviewed').checked };
-    try { const r = await api('POST', '/api/resegment', body); toast(`${r.takes} takes`); await loadProject(); draw(); } catch (e) { toast(e.message); }
+    try { const r = await api('POST', `${API}/resegment`, body); toast(`${r.takes} takes`); await loadProject(); draw(); } catch (e) { toast(e.message); }
   };
   $('#preset').onchange = () => {
     // Show the preset's defaults; the user may still tweak before re-detecting.
@@ -255,10 +256,10 @@
     const body = { outputDir: $('#outDir').value, mode: $('#mode').value, handleSeconds: parseFloat($('#handles').value), nameTemplate: $('#nameTemplate').value, container: $('#container').value, overwrite: $('#overwrite').checked, includeRejected: $('#includeRejected').checked };
     $('#export').disabled = true; $('#exportResults').innerHTML = '';
     try {
-      const { jobId, outputDir } = await api('POST', '/api/export', body);
+      const { jobId, outputDir } = await api('POST', `${API}/export`, body);
       $('#exportStatus').textContent = `Exporting to ${outputDir} ...`;
       const poll = async () => {
-        const job = await api('GET', `/api/jobs/${jobId}`);
+        const job = await api('GET', `${API}/jobs/${jobId}`);
         $('#exportStatus').textContent = `${job.state}: ${job.done}/${job.total} ${job.message || ''}`;
         if (job.state === 'running') return setTimeout(poll, 700);
         $('#export').disabled = false;

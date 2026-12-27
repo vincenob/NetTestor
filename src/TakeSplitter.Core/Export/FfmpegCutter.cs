@@ -14,7 +14,10 @@ public enum CutMode
 
 public sealed record ExportOptions
 {
+    /// <summary>Local folder where cuts are written. In local mode this is also the final destination.</summary>
     public required string OutputDir { get; init; }
+    /// <summary>Where <see cref="Sources.IFileSource.StoreOutputAsync"/> puts finished files (a remote folder id for OneDrive). Null means OutputDir.</summary>
+    public string? DestinationFolder { get; init; }
     public CutMode Mode { get; init; } = CutMode.Copy;
     /// <summary>Extra seconds kept before and after each take, clamped to the source.</summary>
     public double HandleSeconds { get; init; } = 2.0;

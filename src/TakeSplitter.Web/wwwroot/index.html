@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14181d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TakeSplitter</title>
+<link rel="stylesheet" href="hosted.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#">TakeSplitter</a>
+  <span id="user" class="muted"></span>
+  <a id="signout" href="/signout" hidden>Sign out</a>
+</header>
+
+<main id="view"></main>
+
+<template id="tpl-signin">
+  <section class="card center">
+    <h1>Split camcorder footage into takes</h1>
+    <p class="muted">Pick a OneDrive folder. Each take becomes its own clip in a Takes folder next to it.</p>
+    <a class="btn primary big" href="/signin">Sign in with Microsoft</a>
+  </section>
+</template>
+
+<template id="tpl-home">
+  <section class="card">
+    <h2>New run</h2>
+    <div class="field">
+      <label>Footage folder</label>
+      <div id="crumbs" class="crumbs"></div>
+      <ul id="browser" class="list"></ul>
+      <div class="row">
+        <button id="useFolder" class="btn primary">Use this folder</button>
+        <span id="folderInfo" class="muted small"></span>
+      </div>
+    </div>
+    <div id="chosen" hidden>
+      <div class="field"><label>Chosen footage</label><div id="chosenPath" class="mono"></div></div>
+      <div class="field"><label>Output folder (inside the footage folder)</label><input id="outName" value="Takes"></div>
+      <div class="grid2">
+        <div class="field"><label>Preset</label>
+          <select id="preset">
+            <option value="narrative">narrative: slate and claps</option>
+            <option value="interview">interview: pauses</option>
+            <option value="event">event: long takes</option>
+            <option value="continuous">continuous: camera kept rolling</option>
+          </select></div>
+        <div class="field"><label>Cut mode</label>
+          <select id="mode"><option value="copy">copy (lossless, fast)</option><option value="reencode">re-encode (frame exact)</option></select></div>
+        <div class="field"><label>Handles (s)</label><input id="handles" type="number" value="2" min="0" step="0.5"></div>
+        <div class="field"><label>Name template</label><input id="nameTemplate" value="{date}_{source}_T{take:00}"></div>
+      </div>
+      <label class="check"><input id="autoExport" type="checkbox" checked> Export right away (otherwise stop for review)</label>
+      <button id="start" class="btn primary big">Start</button>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Runs</h2>
+    <ul id="jobs" class="list"></ul>
+  </section>
+</template>
+
+<template id="tpl-job">
+  <section class="card">
+    <a href="#" class="back">&larr; All runs</a>
+    <h2 id="jobTitle"></h2>
+    <div id="jobState" class="state"></div>
+    <div class="bar"><i id="jobBar"></i></div>
+    <div id="jobMessage" class="muted"></div>
+    <div class="row" id="jobActions"></div>
+  </section>
+  <section class="card" id="takesCard" hidden>
+    <h3>Takes <span id="takeCount" class="muted"></span></h3>
+    <div id="takesList"></div>
+  </section>
+  <section class="card" id="resultsCard" hidden>
+    <h3>Files written</h3>
+    <ul id="results" class="list plain"></ul>
+  </section>
+  <section class="card">
+    <details><summary>Log</summary><pre id="jobLog" class="log"></pre></details>
+  </section>
+</template>
+
+<template id="tpl-setup">
+  <section class="card">
+    <h1>Almost there</h1>
+    <p>The app is running but has no Microsoft sign-in configured yet. Set these environment variables and restart:</p>
+    <pre class="log">AzureAd__ClientId=&lt;application (client) id&gt;
+AzureAd__ClientSecret=&lt;client secret value&gt;
+AzureAd__TenantId=common   # or your tenant id for work accounts only</pre>
+    <p>Register the app in the Microsoft Entra admin center with redirect URI <code id="redirect"></code>. The repository's <code>docs/azure.md</code> walks through it.</p>
+  </section>
+</template>
+
+<div id="toast" hidden></div>
+<script src="hosted.js"></script>
+</body>
+</html>

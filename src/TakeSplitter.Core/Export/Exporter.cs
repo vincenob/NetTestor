@@ -43,7 +43,7 @@ public sealed class Exporter
                 var finalPath = Path.Combine(options.OutputDir, fileName);
                 var (start, end) = cutter.WithHandles(source, take, options.HandleSeconds);
                 progress?.Report(new ExportProgress(index - 1, takes.Count, $"{source.Name} take {take.Number} -> {fileName}"));
-                if (File.Exists(finalPath) && !options.Overwrite)
+                if (options.DestinationFolder == null && File.Exists(finalPath) && !options.Overwrite)
                 {
                     results.Add(new ExportedTake(source, take, finalPath, start, end, "exists, skipped"));
                     continue;
@@ -52,7 +52,7 @@ public sealed class Exporter
                 {
                     var local = Path.Combine(options.OutputDir, fileName);
                     await cutter.CutAsync(source, take, inputArgs, options, local, ct);
-                    var stored = await _files.StoreOutputAsync(local, options.OutputDir, fileName, ct);
+                    var stored = await _files.StoreOutputAsync(local, options.DestinationFolder ?? options.OutputDir, fileName, ct);
                     results.Add(new ExportedTake(source, take, stored, start, end, null));
                 }
                 catch (FfmpegException ex)
@@ -63,6 +63,11 @@ public sealed class Exporter
         }
         progress?.Report(new ExportProgress(takes.Count, takes.Count, "writing manifest"));
         ManifestWriter.Write(options.OutputDir, project, results, options);
+        if (options.DestinationFolder != null)
+        {
+            foreach (var name in new[] { "takes.csv", "takes.json" })
+                await _files.StoreOutputAsync(Path.Combine(options.OutputDir, name), options.DestinationFolder, name, ct);
+        }
         return results;
     }
 }

@@ -6,9 +6,13 @@ A camcorder gives you two kinds of mess: a recording the camera sharded into 2 G
 recording where the camera kept rolling across several takes. TakeSplitter reassembles the first and
 cuts the second, then writes one clip per take with a manifest you can import into an editor.
 
-This repository holds the **core library** and the **local mode**: a command line tool plus a local
-review page served from your own machine. A hosted mode that reads footage straight from OneDrive
-through Microsoft Graph is designed but not built yet; see [docs/design.md](docs/design.md).
+Two ways to run it:
+
+- **Local mode**: a command line tool plus a review page served from your own machine. Footage is a
+  folder, a card, or a OneDrive sync folder.
+- **Hosted mode**: one container on Azure with Microsoft sign-in. Open it on your phone, pick a
+  OneDrive folder, tap Start, and the takes appear in a `Takes` folder next to the footage. See
+  [docs/azure.md](docs/azure.md) for deployment; the design is in [docs/design.md](docs/design.md).
 
 ## How it works
 
@@ -77,15 +81,34 @@ Point `analyze` at the synced folder. Files that OneDrive keeps online-only are 
 reading one downloads it in full. The tool warns when it sees them, and
 `--refuse-cloud-placeholders` turns that into an error so you can pin the folder first.
 
+## Hosted mode on Azure
+
+```bash
+./deploy/azure/deploy.sh                       # first run: prints the app URL and redirect URI
+# register the app in Microsoft Entra (docs/azure.md), then:
+AZ_CLIENT_ID=... AZ_CLIENT_SECRET=... ./deploy/azure/deploy.sh
+```
+
+The container runs the same engine with an `IFileSource` backed by Microsoft Graph: files are pulled
+to an Azure Files share for a job, analyzed, cut, and uploaded back with upload sessions. The review
+page is the same one as in local mode, mounted per run, with the proxy streamed from the server.
+
+To develop the hosted mode without a Microsoft account, `tools/fake-graph/fake-graph.js` imitates the
+Graph endpoints over a local folder and `TakeSplitter__DevAuth=true` signs you in as a dev user. The
+exact commands are at the end of `docs/azure.md`.
+
 ## Layout
 
 ```
 src/TakeSplitter.Core     models, file sources, ffmpeg wrappers, analysis, detectors, segmenter, export
 src/TakeSplitter.Server   local review API and the embedded web page (wwwroot/)
 src/TakeSplitter.Cli      the `takesplit` command
-tests/                    unit tests plus an end-to-end test that builds footage with ffmpeg
+src/TakeSplitter.Web      hosted mode: Microsoft sign-in, OneDrive over Graph, job runner, phone page
+tests/                    unit tests, an end-to-end test that builds footage with ffmpeg, Graph client tests
 samples/                  synthetic footage generator
-docs/design.md            the design, including the hosted OneDrive mode
+tools/fake-graph/         a fake Graph/OneDrive server for local development of the hosted mode
+deploy/azure/             Container Apps deploy script
+docs/design.md            the design; docs/azure.md: deploying and registering the app
 ```
 
 Run the tests with `dotnet test`. The end-to-end tests skip themselves when ffmpeg is missing.
@@ -95,4 +118,4 @@ Run the tests with `dotnet test`. The end-to-end tests skip themselves when ffmp
 - Speech cues ("action", "cut", spoken scene and take numbers) through a local Whisper model
 - Slate detection and OCR for scene and take labels
 - EDL and FCPXML export so takes land in an editor as separate clips
-- OneDrive source through Microsoft Graph and a hosted worker, see the design doc
+- Hosted mode hardening: persistent token cache, several parallel jobs, queue and blob storage

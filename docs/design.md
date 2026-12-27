@@ -73,7 +73,7 @@ a long run can be resumed, and reviewed takes survive a re-analysis of the same 
 file, and store an output. `LocalFolderSource` is the only implementation today. It also recognises
 OneDrive Files On-Demand placeholders so the tool can warn before reading them triggers a download.
 
-## Hosted mode (planned)
+## Hosted mode (built, first version)
 
 Footage already in OneDrive removes the main objection to a cloud service: nothing has to be uploaded
 from a home connection.
@@ -93,8 +93,11 @@ Infrastructure sketch on Azure: Container Apps for API and workers (scale to zer
 Blob Storage, Postgres flexible server. CPU Whisper with the base or small model runs around real
 time; a GPU only matters at volume.
 
-`OneDriveSource : IFileSource` is the only new core code. The analyzer, detectors, segmenter and
-cutter stay as they are.
+`OneDriveSource : IFileSource` is the only new engine-facing code. The analyzer, detectors, segmenter
+and cutter stay as they are. The first version keeps everything in one container with the share
+mounted at `/data`: `JobRunner` is a background service with an in-process queue, `JobStore` mirrors
+jobs to JSON files, and the review API is mounted per job with the OneDrive source as its file source.
+Queues and blob storage are the upgrade path if several users share one deployment.
 
 ## Later detectors
 
