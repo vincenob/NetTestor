@@ -73,6 +73,7 @@ http.createServer(async (req, res) => {
     if ((m = rest.match(/^:\/([^:]+):?(.*)$/))) {
       const childRel = safe(rel ? path.join(rel, decodeURIComponent(m[1])) : decodeURIComponent(m[1])); const action = m[2];
       if (action === '' && req.method === 'GET') return fs.existsSync(path.join(root, childRel)) ? send(res, 200, item(childRel)) : send(res, 404, { error: { code: 'itemNotFound', message: 'not found' } });
+      if (action === '/content' && req.method === 'GET') { res.writeHead(302, { Location: `http://127.0.0.1:${port}/download/${encodeURIComponent(rel)}` }); return res.end(); }
       if (action === '/content' && req.method === 'PUT') { const body = await readBody(req); fs.mkdirSync(path.dirname(path.join(root, childRel)), { recursive: true }); fs.writeFileSync(path.join(root, childRel), body); return send(res, 201, item(childRel)); }
       if (action === '/createUploadSession' && req.method === 'POST') {
         const id = crypto.randomBytes(8).toString('hex'); const abs = path.join(root, childRel);

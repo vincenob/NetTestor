@@ -110,11 +110,16 @@ public sealed class GraphClient
             try
             {
                 var item = await GetItemAsync(itemId, ct);
-                if (item.DownloadUrl == null) throw new GraphException(HttpStatusCode.BadGateway, "item has no download URL");
                 long have = File.Exists(partial) ? new FileInfo(partial).Length : 0;
                 if (have >= item.Size && item.Size > 0) { File.Move(partial, localPath, true); progress?.Report(item.Size); return; }
 
-                using var req = new HttpRequestMessage(HttpMethod.Get, item.DownloadUrl);
+                // The item's pre-authenticated downloadUrl is not always present (personal OneDrive leaves it
+                // out for some large files). /content answers with a redirect to the same kind of URL; the
+                // bearer is dropped on the cross-host redirect and the Range header is kept.
+                using var req = item.DownloadUrl != null
+                    ? new HttpRequestMessage(HttpMethod.Get, item.DownloadUrl)
+                    : new HttpRequestMessage(HttpMethod.Get, _base + "/me/drive/items/" + Uri.EscapeDataString(itemId) + "/content");
+                if (item.DownloadUrl == null) req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await _getToken(ct));
                 if (have > 0) req.Headers.Range = new RangeHeaderValue(have, null);
                 using var res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
                 if (have > 0 && res.StatusCode != HttpStatusCode.PartialContent) { have = 0; }

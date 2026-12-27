@@ -132,6 +132,34 @@ public class GraphClientTests
         var ex = await Assert.ThrowsAsync<GraphException>(() => graph.GetItemAsync("x", CancellationToken.None));
         Assert.Equal(HttpStatusCode.Forbidden, ex.Status); Assert.Contains("Access denied", ex.Message);
     }
+
+    [Fact]
+    public async Task Download_falls_back_to_content_endpoint_when_item_has_no_downloadUrl()
+    {
+        var data = new byte[5000];
+        new Random(2).NextBytes(data);
+        string? contentAuth = null; string? range = null;
+        var handler = new FakeHandler();
+        handler.Respond = (req, _) =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/content"))
+            {
+                contentAuth = req.Headers.Authorization?.ToString(); range = req.Headers.Range?.ToString();
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(data) };
+            }
+            return Json(new Dictionary<string, object> { ["id"] = "i", ["name"] = "clip.mp4", ["size"] = data.Length, ["file"] = new { }, ["parentReference"] = new { path = "/drive/root:" } });
+        };
+        var client = new GraphClient(new HttpClient(handler), _ => Task.FromResult("tok"), "https://graph.example/v1.0");
+        var dir = Path.Combine(Path.GetTempPath(), "ts-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
+        var local = Path.Combine(dir, "clip.mp4");
+        await client.DownloadAsync("i", local, null, CancellationToken.None);
+        Assert.Equal(data, await File.ReadAllBytesAsync(local));
+        Assert.Equal("Bearer tok", contentAuth);
+        Assert.Null(range);
+        Directory.Delete(dir, true);
+    }
 }
 
-internal static class Ext { public static T Also<T>(this T t, Action<T> a) { a(t); return t; } }
+internal static class Ext { public static T Also<T>(this T t, Action<T> a) { a(t); return t; }
+}
