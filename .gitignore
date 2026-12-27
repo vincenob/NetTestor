@@ -1,3 +1,10 @@
-bin
-obj
-
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+*.swp
+TestResults/
+.takesplitter-cache/
+*.cache/
+samples/out/

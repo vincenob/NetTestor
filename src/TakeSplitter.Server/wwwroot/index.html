@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TakeSplitter review</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">TakeSplitter <span class="muted" id="projectPath"></span></div>
+  <div class="toolbar">
+    <label>Preset
+      <select id="preset"></select>
+    </label>
+    <label title="Weighted evidence needed for a cut (lower = more cuts)">Threshold
+      <input id="threshold" type="number" step="0.05" min="0.1" max="1">
+    </label>
+    <label title="Takes shorter than this merge into a neighbour">Min take s
+      <input id="minTake" type="number" step="1" min="0">
+    </label>
+    <label title="Silence must last at least this long">Min silence s
+      <input id="minSilence" type="number" step="0.5" min="0">
+    </label>
+    <label><input id="replaceReviewed" type="checkbox"> replace reviewed</label>
+    <button id="resegment">Re-detect</button>
+  </div>
+</header>
+
+<main>
+  <aside id="sources"></aside>
+
+  <section id="work">
+    <div id="empty" class="muted">Select a recording.</div>
+    <div id="player" hidden>
+      <video id="video" controls preload="metadata"></video>
+      <div id="noProxy" class="muted" hidden>No proxy for this recording. Run <code>takesplit analyze</code> without <code>--no-proxy</code> to scrub video here.</div>
+      <div class="transport">
+        <button id="playPause" title="Space">Play</button>
+        <button data-seek="-10" title="Shift+Left">-10s</button>
+        <button data-seek="-1" title="Left">-1s</button>
+        <button data-seek="-0.04" title=",">-1f</button>
+        <button data-seek="0.04" title=".">+1f</button>
+        <button data-seek="1" title="Right">+1s</button>
+        <button data-seek="10" title="Shift+Right">+10s</button>
+        <span id="clock" class="mono">00:00.0</span>
+        <span class="spacer"></span>
+        <button id="setIn" title="[  Set in point of selected take to playhead">Set In</button>
+        <button id="setOut" title="]  Set out point of selected take to playhead">Set Out</button>
+        <button id="split" title="S  Split selected take at playhead">Split</button>
+        <button id="mergeNext" title="M  Merge selected take with the next">Merge next</button>
+        <button id="newTake" title="N  New take from last cut to playhead">New take</button>
+      </div>
+      <canvas id="timeline" height="150"></canvas>
+      <div class="legend muted">Drag a take's edge to trim. Click a take to select it. Click the ruler to seek. Shaded: proposed, green: confirmed, red: rejected.</div>
+    </div>
+
+    <table id="takes" hidden>
+      <thead><tr><th>#</th><th>In</th><th>Out</th><th>Length</th><th>Conf.</th><th>Signals</th><th>Scene</th><th>Label</th><th>Status</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <aside id="exportPanel">
+    <h3>Export</h3>
+    <label>Output folder <input id="outDir" placeholder="(default: takes/ next to the project)"></label>
+    <label>Mode
+      <select id="mode">
+        <option value="copy">copy: lossless, keyframe snapped</option>
+        <option value="reencode">reencode: frame accurate, slow</option>
+      </select>
+    </label>
+    <label>Handles (s) <input id="handles" type="number" value="2" step="0.5" min="0"></label>
+    <label>Container <input id="container" value="mp4"></label>
+    <label>Name template <input id="nameTemplate" value="{date}_{source}_T{take:00}"></label>
+    <div class="muted small">Tokens: {date} {time} {source} {take} {scene} {label} {start} {index}</div>
+    <label><input id="overwrite" type="checkbox"> overwrite existing</label>
+    <label><input id="includeRejected" type="checkbox"> include rejected</label>
+    <button id="export" class="primary">Export <span id="exportCount"></span></button>
+    <div id="exportStatus" class="small"></div>
+    <ul id="exportResults" class="small"></ul>
+  </aside>
+</main>
+<div id="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
