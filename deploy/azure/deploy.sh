@@ -3,7 +3,9 @@
 # for footage, proxies and job history. Builds the image in the cloud, so no local Docker is needed.
 #
 # Usage:
-#   AZ_CLIENT_ID=<app id> AZ_CLIENT_SECRET=<secret> ./deploy/azure/deploy.sh [resource-group] [location] [app-name]
+#   IMAGE=ghcr.io/<owner>/nettestor:latest ./deploy/azure/deploy.sh [resource-group] [location] [app-name]
+#   AZ_CLIENT_ID=<app id> AZ_CLIENT_SECRET=<secret> IMAGE=... ./deploy/azure/deploy.sh [resource-group] [location] [app-name]
+# Without IMAGE the source is built in Azure (needs the source upload hosts reachable).
 #
 # Run it once without AZ_CLIENT_ID to get the hostname for the app registration's redirect URI, create the
 # registration (see docs/azure.md), then run it again with the two variables set.
@@ -38,9 +40,20 @@ az storage share-rm create --storage-account "$STORAGE" -g "$RG" -n "$SHARE" --q
 az containerapp env storage set -n "$ENV_NAME" -g "$RG" --storage-name data --azure-file-account-name "$STORAGE" \
   --azure-file-account-key "$KEY" --azure-file-share-name "$SHARE" --access-mode ReadWrite -o none
 
-# Build in the cloud and create/update the app.
-az containerapp up -n "$APP" -g "$RG" --environment "$ENV_NAME" --source . --ingress external --target-port 8080 \
-  --env-vars "AzureAd__TenantId=$TENANT" "TakeSplitter__DataDir=/data" -o none
+# Create/update the app. With IMAGE set (e.g. ghcr.io/<owner>/nettestor:latest, built by the GitHub
+# Actions workflow) the image is pulled from there; otherwise the source is built in the cloud.
+if [ -n "${IMAGE:-}" ]; then
+  if az containerapp show -n "$APP" -g "$RG" -o none 2>/dev/null; then
+    az containerapp update -n "$APP" -g "$RG" --image "$IMAGE" -o none
+  else
+    az containerapp create -n "$APP" -g "$RG" --environment "$ENV_NAME" --image "$IMAGE" --ingress external --target-port 8080 \
+      --cpu 2.0 --memory 4Gi --min-replicas 1 --max-replicas 1 \
+      --env-vars "AzureAd__TenantId=$TENANT" "TakeSplitter__DataDir=/data" -o none
+  fi
+else
+  az containerapp up -n "$APP" -g "$RG" --environment "$ENV_NAME" --source . --ingress external --target-port 8080 \
+    --env-vars "AzureAd__TenantId=$TENANT" "TakeSplitter__DataDir=/data" -o none
+fi
 
 FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
 

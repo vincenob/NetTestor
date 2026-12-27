@@ -67,6 +67,15 @@ app.UseForwardedHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseAuthentication();
+// API calls from the page must get a 401, never a redirect to the identity provider.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/api") && !(ctx.User.Identity?.IsAuthenticated ?? false) && !ctx.Request.Path.StartsWithSegments("/api/me"))
+    { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+    if (ctx.Request.Path.StartsWithSegments("/api/me") && !(ctx.User.Identity?.IsAuthenticated ?? false) && configured)
+    { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; return; }
+    await next();
+});
 app.UseAuthorization();
 
 var tools = new FfmpegTools();
