@@ -4,6 +4,19 @@ The hosted mode is one container: web page, Microsoft sign-in, OneDrive access t
 Graph, and the worker that downloads, analyzes, cuts and uploads. You open it in Safari, pick a OneDrive
 folder, tap Start, and the takes land in a `Takes` folder next to the footage.
 
+## Deployed image
+
+The GitHub Actions workflow `.github/workflows/container.yml` builds the image on every push and
+publishes it as `ghcr.io/vincenob/nettestor:latest` plus a `:<sha>` tag. The package must be public
+for Container Apps to pull it anonymously. To roll out a new build:
+
+```bash
+az containerapp update -n takesplitter -g takesplitter-rg --image ghcr.io/vincenob/nettestor:<sha>
+```
+
+`deploy/azure/deploy.sh` takes the same image through `IMAGE=...`; without it, it builds the
+source in Azure.
+
 ## What you need
 
 - An Azure subscription and the Azure CLI (`az`) signed in on any computer. The deploy script builds
