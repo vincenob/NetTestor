@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Name Wheel</title>
+<style>
+  :root {
+    --bg: #f4efe6;
+    --surface: #fffdf8;
+    --ink: #1f1a17;
+    --muted: #6d625a;
+    --line: #e0d6c8;
+    --accent: #c9452c;
+    --accent-ink: #ffffff;
+    --pointer: #1f1a17;
+    --font: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1816;
+      --surface: #262220;
+      --ink: #f3ece2;
+      --muted: #a89d92;
+      --line: #3b3431;
+      --accent: #e8664a;
+      --pointer: #f3ece2;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    gap: 20px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header { text-align: center; }
+  h1 { margin: 0; font-size: clamp(26px, 5vw, 38px); letter-spacing: -0.02em; font-weight: 700; }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+
+  .stage {
+    position: relative;
+    width: min(88vw, 480px);
+    aspect-ratio: 1 / 1;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 50%;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.18), inset 0 0 0 6px var(--surface);
+    transition: filter 0.3s;
+  }
+  .pointer {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 20px solid transparent;
+    border-right: 20px solid transparent;
+    border-top: 44px solid var(--pointer);
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.3));
+    z-index: 2;
+  }
+  .hub {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 17%; height: 17%;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 4px solid var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: clamp(12px, 2.6vw, 16px);
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    user-select: none;
+    z-index: 2;
+  }
+  .hub:active { transform: translate(-50%, -50%) scale(0.95); }
+
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    font-size: 17px;
+    padding: 14px 34px;
+    border-radius: 999px;
+    border: 2px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(201,69,44,0.35);
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  button.secondary {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--line);
+    box-shadow: none;
+  }
+  button:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+  button:not(:disabled):active { transform: scale(0.97); }
+
+  .result {
+    min-height: 64px;
+    text-align: center;
+    font-size: clamp(22px, 5vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.35s, transform 0.35s;
+  }
+  .result.show { opacity: 1; transform: none; }
+  .result small { display: block; font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+
+  .history {
+    width: min(88vw, 480px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 14px;
+    color: var(--muted);
+    display: none;
+  }
+  .history.show { display: block; }
+  .history strong { color: var(--ink); }
+  .history ol { margin: 6px 0 0; padding-left: 20px; }
+  .history li { margin: 2px 0; }
+
+  .confetti {
+    position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10;
+  }
+  .confetti i {
+    position: absolute; top: -12px; width: 10px; height: 14px;
+    animation: fall linear forwards;
+  }
+  @keyframes fall {
+    to { transform: translateY(110vh) rotate(720deg); opacity: 0.6; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Who's it going to be?</h1>
+  <p>Tap the wheel or press Spin</p>
+</header>
+
+<div class="stage">
+  <div class="pointer" aria-hidden="true"></div>
+  <canvas id="wheel" width="960" height="960" role="img" aria-label="Spinning name wheel"></canvas>
+  <div class="hub" id="hub" role="button" tabindex="0" aria-label="Spin the wheel">SPIN</div>
+</div>
+
+<div class="result" id="result" aria-live="polite"></div>
+
+<div class="controls">
+  <button id="spin">Spin the wheel</button>
+  <button id="reset" class="secondary" title="Clear history">Reset</button>
+</div>
+
+<div class="history" id="history"></div>
+<div class="confetti" id="confetti" aria-hidden="true"></div>
+
+<script>
+(function () {
+  const NAMES = ["Clara", "Max", "Vince", "Pijac", "Mamone", "Sophie", "Alain", "Sarah", "Valerie"];
+  const COLORS = ["#e76f51", "#f4a261", "#e9c46a", "#8ab17d", "#2a9d8f", "#287271", "#5e60ce", "#b5179e", "#f72585"];
+
+  const canvas = document.getElementById("wheel");
+  const ctx = canvas.getContext("2d");
+  const spinBtn = document.getElementById("spin");
+  const resetBtn = document.getElementById("reset");
+  const hub = document.getElementById("hub");
+  const resultEl = document.getElementById("result");
+  const historyEl = document.getElementById("history");
+  const confettiEl = document.getElementById("confetti");
+
+  const N = NAMES.length;
+  const SLICE = (Math.PI * 2) / N;
+  const W = canvas.width, H = canvas.height, R = W / 2;
+
+  let angle = 0;          // current rotation in radians
+  let spinning = false;
+  const history = [];
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(R, R);
+    ctx.rotate(angle);
+    for (let i = 0; i < N; i++) {
+      const start = i * SLICE - Math.PI / 2;
+      const end = start + SLICE;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, R, start, end);
+      ctx.closePath();
+      ctx.fillStyle = COLORS[i % COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // label
+      ctx.save();
+      ctx.rotate(start + SLICE / 2);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 52px " + getComputedStyle(document.body).fontFamily;
+      ctx.shadowColor = "rgba(0,0,0,0.35)";
+      ctx.shadowBlur = 6;
+      ctx.fillText(NAMES[i], R - 48, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Which slice sits under the pointer (top, i.e. -PI/2 in wheel space) at a given angle.
+  function indexAt(a) {
+    // Slice i covers [i*SLICE, (i+1)*SLICE) before rotation, measured from the top.
+    const rel = ((-a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(rel / SLICE) % N;
+  }
+
+  function easeOutQuint(t) { return 1 - Math.pow(1 - t, 5); }
+
+  function spin() {
+    if (spinning) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    resultEl.classList.remove("show");
+
+    const winner = Math.floor(Math.random() * N);
+    // Land somewhere inside the winner's slice, not on an edge.
+    const jitter = (Math.random() * 0.7 + 0.15) * SLICE;
+    const targetRel = winner * SLICE + jitter;               // where the pointer should end, relative
+    const currentRel = ((-angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    let delta = targetRel - currentRel;
+    if (delta < 0) delta += Math.PI * 2;
+    const turns = 5 + Math.floor(Math.random() * 3);          // 5–7 full turns
+    const total = turns * Math.PI * 2 + delta;
+    const startAngle = angle;
+    const duration = 4800 + Math.random() * 800;
+    const t0 = performance.now();
+    let lastIdx = indexAt(angle);
+
+    function frame(now) {
+      const t = Math.min(1, (now - t0) / duration);
+      angle = startAngle - total * easeOutQuint(t);
+      draw();
+      const idx = indexAt(angle);
+      if (idx !== lastIdx) { tick(); lastIdx = idx; }
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        spinning = false;
+        spinBtn.disabled = false;
+        announce(NAMES[indexAt(angle)]);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Short click sound using WebAudio; silent if the browser blocks it.
+  let audio;
+  function tick() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator();
+      const g = audio.createGain();
+      o.type = "square";
+      o.frequency.value = 900;
+      g.gain.setValueAtTime(0.06, audio.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.05);
+      o.connect(g).connect(audio.destination);
+      o.start();
+      o.stop(audio.currentTime + 0.05);
+    } catch (e) { /* ignore */ }
+  }
+
+  function announce(name) {
+    resultEl.innerHTML = "<small>The wheel picked</small>" + name;
+    resultEl.classList.add("show");
+    history.unshift(name);
+    renderHistory();
+    confetti();
+  }
+
+  function renderHistory() {
+    if (!history.length) { historyEl.classList.remove("show"); historyEl.innerHTML = ""; return; }
+    historyEl.classList.add("show");
+    historyEl.innerHTML = "<strong>Previous spins</strong><ol>" +
+      history.slice(0, 10).map(n => "<li>" + n + "</li>").join("") + "</ol>";
+  }
+
+  function confetti() {
+    confettiEl.innerHTML = "";
+    for (let i = 0; i < 80; i++) {
+      const p = document.createElement("i");
+      p.style.left = Math.random() * 100 + "vw";
+      p.style.background = COLORS[i % COLORS.length];
+      p.style.animationDuration = (1.8 + Math.random() * 1.6) + "s";
+      p.style.animationDelay = (Math.random() * 0.4) + "s";
+      p.style.transform = "rotate(" + Math.random() * 360 + "deg)";
+      confettiEl.appendChild(p);
+    }
+    setTimeout(() => { confettiEl.innerHTML = ""; }, 4000);
+  }
+
+  spinBtn.addEventListener("click", spin);
+  hub.addEventListener("click", spin);
+  canvas.addEventListener("click", spin);
+  hub.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); spin(); } });
+  resetBtn.addEventListener("click", () => { history.length = 0; renderHistory(); resultEl.classList.remove("show"); });
+
+  draw();
+})();
+</script>
+</body>
+</html>
