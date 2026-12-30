@@ -95,8 +95,12 @@ run. With zero minimum replicas a job only runs while the page is open and polli
 
 ## Known limits of this first version
 
-- Token cache is in memory. After the container restarts you sign in again, and a job that was running
-  is marked failed. Re-run it; cached features make the second pass fast once footage is downloaded.
+- The platform replaces the container now and then (upgrades, node moves) and on every deploy. A run
+  that was busy is marked **Interrupted** and resumes by itself: sign-in tokens are kept encrypted on the
+  data share (`/data/tokens`, protected with the keys in `/data/keys`), so the run gets a fresh OneDrive
+  token without you. If the token has expired, the run waits and continues the next time you open the
+  app. Downloads and per-file analysis are cached on the share, so a resumed run picks up where it was.
+  A failed or cancelled run has a **Resume** button that does the same by hand.
 - One job runs at a time. Others queue.
 - The app trusts the Container Apps ingress for HTTPS; do not expose port 8080 directly.
 

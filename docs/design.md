@@ -109,6 +109,14 @@ mounted at `/data`: `JobRunner` is a background service with an in-process queue
 jobs to JSON files, and the review API is mounted per job with the OneDrive source as its file source.
 Queues and blob storage are the upgrade path if several users share one deployment.
 
+Runs survive a container restart. The job file records the owner's identity claims; the MSAL token
+cache is persisted, encrypted, on the share (a small file-backed `IDistributedCache`), so after a
+restart `JobRunner` rebuilds a principal from the claims, gets a Graph token silently from the cache
+and re-queues every run that was busy. Downloaded footage and per-file feature caches are on the
+share too, so the resumed run only redoes the file it was in the middle of. When the cache has no
+usable token the run waits in the `Interrupted` state and resumes the next time its owner opens
+the app; a failed or cancelled run can be resumed from its button as well.
+
 ## Later detectors
 
 - **Speech cues.** Transcribe with Whisper and match "action", "cut", "rolling", "reset" and spoken

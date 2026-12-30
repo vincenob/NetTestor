@@ -6,6 +6,7 @@ using TakeSplitter.Media;
 using TakeSplitter.Models;
 using TakeSplitter.Pipeline;
 using TakeSplitter.Web.Graph;
+using Microsoft.Identity.Client;
 
 namespace TakeSplitter.Web.Jobs;
 
@@ -32,8 +33,34 @@ public sealed class JobRunner : BackgroundService
     public void Enqueue(HostedJob job, ClaimsPrincipal user)
     {
         job.State = JobState.Queued; job.Message = "queued"; job.Error = null; job.FinishedAt = null;
+        if (user.Identity?.AuthenticationType != ResumedAuthType) job.UserClaims = user.Claims.Where(c => c.Value.Length < 512).GroupBy(c => c.Type).ToDictionary(g => g.Key, g => g.First().Value);
         _store.Save(job);
         _queue.Writer.TryWrite(new Work(job, user));
+    }
+
+    private const string ResumedAuthType = "resumed";
+
+    /// <summary>Queues the runs of this user that a restart or a failure stopped, with their live sign-in.</summary>
+    public int ResumeFor(ClaimsPrincipal user, bool includeFailed = false)
+    {
+        int n = 0;
+        foreach (var job in _store.ForUser(TokenProviders.UserId(user)).Where(j => j.State == JobState.Interrupted || (includeFailed && j.CanResume)).ToList())
+        {
+            job.ExportOnly = job.ExportOnly && File.Exists(_store.ProjectPathFor(job.Id));
+            Enqueue(job, user); n++;
+        }
+        return n;
+    }
+
+    /// <summary>After a restart: queue every interrupted run with an identity rebuilt from its saved claims. Tokens come from the persisted cache.</summary>
+    private void ResumeInterrupted()
+    {
+        foreach (var job in _store.All().Where(j => j.State == JobState.Interrupted && j.UserClaims is { Count: > 0 }).ToList())
+        {
+            var identity = new ClaimsIdentity(job.UserClaims!.Select(kv => new Claim(kv.Key, kv.Value)), ResumedAuthType, "name", "roles");
+            job.ExportOnly = job.ExportOnly && File.Exists(_store.ProjectPathFor(job.Id));
+            Enqueue(job, new ClaimsPrincipal(identity));
+        }
     }
 
     public bool Cancel(string jobId)
@@ -47,24 +74,51 @@ public sealed class JobRunner : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var retention = TimeSpan.FromDays(_config.GetValue("TakeSplitter:RetentionDays", 7));
+        ResumeInterrupted();
         await foreach (var work in _queue.Reader.ReadAllAsync(stoppingToken))
         {
             if (work.Job.State != JobState.Queued) continue;
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             _running[work.Job.Id] = cts;
             try { await RunAsync(work.Job, work.User, cts.Token); }
-            catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+            catch (Exception) when (stoppingToken.IsCancellationRequested)
+            {
+                // The host is shutting down (a platform restart, a new version): keep the run resumable.
+                work.Job.State = JobState.Interrupted; work.Job.Message = "the server is restarting; the run resumes afterwards"; work.Job.AddLog("interrupted by a server restart"); _store.Save(work.Job);
+            }
+            catch (OperationCanceledException)
             {
                 work.Job.State = JobState.Cancelled; work.Job.Message = "cancelled"; work.Job.FinishedAt = DateTimeOffset.UtcNow; _store.Save(work.Job);
             }
+            catch (MsalUiRequiredException ex)
+            {
+                // No usable token in the cache (the owner never signed in since the cache was created, or it expired).
+                _log.LogWarning(ex, "job {Job} needs the owner to sign in", work.Job.Id);
+                work.Job.State = JobState.Interrupted; work.Job.Message = "waiting for you to open the app and sign in; the run then resumes"; work.Job.AddLog("needs a fresh sign-in to reach OneDrive"); _store.Save(work.Job);
+            }
             catch (Exception ex)
             {
+                if (await ShuttingDownAsync(stoppingToken))
+                {
+                    // ffmpeg dies from the platform's SIGTERM a moment before our own cancellation arrives.
+                    _log.LogInformation(ex, "job {Job} interrupted by shutdown", work.Job.Id);
+                    work.Job.State = JobState.Interrupted; work.Job.Message = "the server is restarting; the run resumes afterwards"; work.Job.AddLog("interrupted by a server restart"); _store.Save(work.Job);
+                    continue;
+                }
                 _log.LogError(ex, "job {Job} failed", work.Job.Id);
                 work.Job.State = JobState.Failed; work.Job.Error = ex.Message; work.Job.Message = ex.Message; work.Job.AddLog("error: " + ex.Message); work.Job.FinishedAt = DateTimeOffset.UtcNow; _store.Save(work.Job);
             }
             finally { _running.TryRemove(work.Job.Id, out _); }
             try { _store.Purge(retention); } catch { }
         }
+    }
+
+    /// <summary>Gives a shutdown that may be under way two seconds to announce itself.</summary>
+    private static async Task<bool> ShuttingDownAsync(CancellationToken stoppingToken)
+    {
+        if (stoppingToken.IsCancellationRequested) return true;
+        try { await Task.Delay(2000, stoppingToken); } catch (OperationCanceledException) { return true; }
+        return stoppingToken.IsCancellationRequested;
     }
 
     private async Task RunAsync(HostedJob job, ClaimsPrincipal user, CancellationToken ct)

@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Identity.Web;
+using Microsoft.Identity.Web.TokenCacheProviders.Distributed;
+using Microsoft.Extensions.Caching.Distributed;
 using TakeSplitter.Export;
 using TakeSplitter.Media;
 using TakeSplitter.Models;
@@ -39,7 +41,10 @@ else if (configured)
     builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
         .AddMicrosoftIdentityWebApp(config.GetSection("AzureAd"))
         .EnableTokenAcquisitionToCallDownstreamApi(TokenProviders.GraphScopes)
-        .AddInMemoryTokenCaches();
+        .AddDistributedTokenCaches();
+    // Tokens live on the data share, encrypted, so background runs survive a container restart.
+    builder.Services.AddSingleton<IDistributedCache>(new FileDistributedCache(Path.Combine(dataDir, "tokens")));
+    builder.Services.Configure<MsalDistributedTokenCacheAdapterOptions>(o => { o.Encrypt = true; o.SlidingExpiration = TimeSpan.FromDays(30); });
     builder.Services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, o =>
     {
         o.ExpireTimeSpan = TimeSpan.FromDays(14); o.SlidingExpiration = true;
@@ -56,6 +61,8 @@ else
 }
 builder.Services.AddAuthorization();
 builder.Services.AddHttpClient("graph");
+// Container Apps gives 30 s after SIGTERM; leave room to mark the running job as interrupted.
+builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton(new JobStore(dataDir));
 builder.Services.AddSingleton<TokenProviders>();
 builder.Services.AddSingleton<JobRunner>();
@@ -137,7 +144,12 @@ api.MapGet("/drive/children", async (ClaimsPrincipal user, string? id, Cancellat
     });
 });
 
-api.MapGet("/jobs", (ClaimsPrincipal user) => store.ForUser(TokenProviders.UserId(user)).Select(Summary));
+api.MapGet("/jobs", (ClaimsPrincipal user) =>
+{
+    // A visit from the owner is the moment to pick up runs that a restart left waiting for a sign-in.
+    runner.ResumeFor(user);
+    return store.ForUser(TokenProviders.UserId(user)).Select(Summary);
+});
 
 api.MapPost("/jobs", (ClaimsPrincipal user, NewJobRequest req) =>
 {
@@ -182,6 +194,17 @@ api.MapPost("/jobs/{id}/export", (ClaimsPrincipal user, string id) =>
     if (job.IsActive) return Results.BadRequest(new { error = "the run is still busy" });
     if (!File.Exists(store.ProjectPathFor(id))) return Results.BadRequest(new { error = "nothing analyzed yet" });
     job.ExportOnly = true; job.AutoExport = true; job.Results.Clear();
+    runner.Enqueue(job, user);
+    return Results.Ok(Summary(job));
+});
+
+api.MapPost("/jobs/{id}/retry", (ClaimsPrincipal user, string id) =>
+{
+    var job = store.GetOwned(id, TokenProviders.UserId(user));
+    if (job == null) return Results.NotFound();
+    if (job.IsActive) return Results.BadRequest(new { error = "the run is still busy" });
+    if (!job.CanResume) return Results.BadRequest(new { error = "nothing to retry" });
+    job.ExportOnly = false; job.Results.Clear();
     runner.Enqueue(job, user);
     return Results.Ok(Summary(job));
 });

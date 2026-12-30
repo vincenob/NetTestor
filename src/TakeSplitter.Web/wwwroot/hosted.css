@@ -34,7 +34,7 @@ select { appearance:none; }
 .list li .icon { width:22px; text-align:center; }
 .list li a { color:var(--ink); text-decoration:none; flex:1; min-width:0; }
 .state { display:inline-block; font-size:13px; padding:2px 10px; border-radius:999px; background:#242d36; margin-bottom:8px; }
-.state.done { background:#1f3d2b; color:#9be3b3; } .state.failed, .state.cancelled { background:#3d2420; color:#ffb3a0; } .state.active { background:#1f3338; color:#8fe0ea; }
+.state.done { background:#1f3d2b; color:#9be3b3; } .state.failed, .state.cancelled, .state.interrupted { background:#3d2420; color:#ffb3a0; } .state.active { background:#1f3338; color:#8fe0ea; }
 .bar { height:8px; background:#0f1317; border-radius:4px; overflow:hidden; margin:6px 0 8px; } .bar i { display:block; height:100%; width:0; background:var(--accent); transition:width .4s; }
 .log { font-family:var(--mono); font-size:12px; white-space:pre-wrap; word-break:break-all; max-height:40vh; overflow:auto; background:#0f1317; padding:10px; border-radius:8px; margin:8px 0 0; }
 details summary { cursor:pointer; color:var(--muted); }

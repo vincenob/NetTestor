@@ -93,7 +93,7 @@
     }
   }
 
-  const stateLabel = (j) => ({ queued: 'Queued', downloading: 'Downloading', analyzing: 'Analyzing', awaitingReview: 'Ready for review', exporting: 'Exporting', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }[j.state] || j.state);
+  const stateLabel = (j) => ({ queued: 'Queued', downloading: 'Downloading', analyzing: 'Analyzing', awaitingReview: 'Ready for review', exporting: 'Exporting', done: 'Done', failed: 'Failed', cancelled: 'Cancelled', interrupted: 'Interrupted' }[j.state] || j.state);
   const isActive = (j) => ['queued', 'downloading', 'analyzing', 'exporting'].includes(j.state);
 
   // ---------- job page ----------
@@ -111,6 +111,7 @@
       const btn = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = fn; actions.append(b); return b; };
       const link = (label, href) => { const a = document.createElement('a'); a.className = 'btn'; a.textContent = label; a.href = href; actions.append(a); };
       if (isActive(j)) btn('Cancel', 'danger', async () => { await api('POST', `/api/jobs/${id}/cancel`); refresh(); });
+      if (['failed', 'cancelled', 'interrupted'].includes(j.state)) btn('Resume', 'primary', async () => { await api('POST', `/api/jobs/${id}/retry`); refresh(); });
       if (j.state === 'awaitingReview' || j.state === 'done') link('Review takes', `/jobs/${id}/review/`);
       if (j.state === 'awaitingReview' || j.state === 'done') btn(j.state === 'done' ? 'Export again' : 'Export now', 'primary', async () => { await api('POST', `/api/jobs/${id}/export`); refresh(); });
       if (j.outputWebUrl && (j.state === 'done' || j.state === 'exporting')) link('Open output folder', j.outputWebUrl);
