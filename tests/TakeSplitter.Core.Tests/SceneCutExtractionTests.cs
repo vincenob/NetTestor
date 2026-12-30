@@ -47,7 +47,7 @@ public class SceneCutExtractionTests : IDisposable
 
         var track = FeatureTrack.Load(new FeatureCache(ProjectStore.ResolveCacheDir(project, projectPath)).FeaturesPath(project.Sources[0].CacheKey!));
         Assert.Equal(FeatureTrack.CurrentVersion, track.Version);
-        Assert.Equal(25, track.VideoRate);
+        Assert.Equal(15, track.VideoRate);
         Assert.True(track.HasCutFeatures);
     }
 }

@@ -28,12 +28,12 @@ modification times are close. Joined files become one `Source` with a continuous
 reads them through the concat demuxer.
 
 **Extract features.** `FeatureExtractor` runs ffmpeg once per source and streams raw output:
-64x36 grey frames at the source frame rate (capped at 30) and mono 16 kHz PCM in 100 ms windows
+64x36 grey frames sampled at 15 fps and mono 16 kHz PCM in 100 ms windows
 (RMS and peak in dBFS). Per frame it keeps the mean luma, the spatial standard deviation (near zero
 on a blank frame of any colour), the 32-bin histogram distance and the 8x6 block-mean distance to the
 previous frame, and for each of those a *step* ratio: the one-frame change divided by the change
 over 0.35 s on either side. A hard cut scores near 1; a pan, where the change accumulates frame by
-frame, scores well below. Decoding dominates the cost, so the full frame rate is free. `ffprobe`
+frame, scores well below. Decoding dominates the cost. The cut rule was tuned at 15 fps; at the full 25 fps a stop/start on a digitised tape often spreads over two frames and the one-frame change halves, which cost about a fifth of the cuts on real footage, so analysis samples at 15 fps whatever the source rate. `ffprobe`
 packet timestamps give clock jumps.
 Everything lands in a `FeatureTrack` cached under the project's cache directory, keyed by the files'
 path, size and mtime. `ProxyBuilder` writes a 360p H.264 proxy next to it.

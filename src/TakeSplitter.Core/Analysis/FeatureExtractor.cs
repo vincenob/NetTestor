@@ -11,7 +11,13 @@ public sealed class FeatureExtractor
 {
     public const int ThumbWidth = 64, ThumbHeight = 36, HistBins = 32;
     public const int BlockCols = 8, BlockRows = 6;
-    public const double MaxVideoRate = 30;
+    /// <summary>
+    /// Frames are sampled at a fixed 15 fps whatever the source rate. The cut rule was tuned at this
+    /// rate; at 25 fps a stop/start on a digitised tape often spreads over two frames and the one-frame
+    /// change halves, which lost about a fifth of the cuts on real footage. Sources slower than 15 fps
+    /// are read at their own rate.
+    /// </summary>
+    public const double AnalysisRate = 15;
     /// <summary>Span, in seconds, over which a cut must complete to count as a step rather than a pan.</summary>
     public const double StepSeconds = 0.35;
     public const int SampleRate = 16000;
@@ -30,7 +36,7 @@ public sealed class FeatureExtractor
         var track = new FeatureTrack
         {
             DurationSeconds = source.DurationSeconds,
-            VideoRate = source.FrameRate > 0 ? Math.Min(source.FrameRate, MaxVideoRate) : 25,
+            VideoRate = source.FrameRate > 0 ? Math.Min(source.FrameRate, AnalysisRate) : AnalysisRate,
         };
         var videoTask = ExtractVideoAsync(inputArgs, track, progress, ct);
         var audioTask = source.AudioChannels > 0 ? ExtractAudioAsync(inputArgs, track, ct) : Task.CompletedTask;

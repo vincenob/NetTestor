@@ -12,7 +12,7 @@ public sealed record PtsGap(double AtSeconds, double GapSeconds);
 public sealed class FeatureTrack
 {
     /// <summary>Bump when the extracted arrays change meaning; older cached tracks are re-extracted.</summary>
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
     public int Version { get; set; } = CurrentVersion;
 
     public double DurationSeconds { get; set; }
