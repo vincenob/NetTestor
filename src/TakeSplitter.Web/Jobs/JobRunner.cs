@@ -7,6 +7,7 @@ using TakeSplitter.Models;
 using TakeSplitter.Pipeline;
 using TakeSplitter.Web.Graph;
 using Microsoft.Identity.Client;
+using Microsoft.Identity.Web;
 
 namespace TakeSplitter.Web.Jobs;
 
@@ -90,7 +91,7 @@ public sealed class JobRunner : BackgroundService
             {
                 work.Job.State = JobState.Cancelled; work.Job.Message = "cancelled"; work.Job.FinishedAt = DateTimeOffset.UtcNow; _store.Save(work.Job);
             }
-            catch (MsalUiRequiredException ex)
+            catch (Exception ex) when (ex is MicrosoftIdentityWebChallengeUserException or MsalUiRequiredException)
             {
                 // No usable token in the cache (the owner never signed in since the cache was created, or it expired).
                 _log.LogWarning(ex, "job {Job} needs the owner to sign in", work.Job.Id);

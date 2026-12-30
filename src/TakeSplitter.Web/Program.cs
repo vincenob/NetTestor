@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Identity.Client;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.TokenCacheProviders.Distributed;
 using Microsoft.Extensions.Caching.Distributed;
@@ -84,6 +85,14 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseAuthorization();
+// A valid cookie but no token in the cache (first visit after the cache was emptied, or the refresh
+// token expired): tell the page to sign in again instead of failing with a 500.
+app.Use(async (ctx, next) =>
+{
+    try { await next(); }
+    catch (Exception ex) when (ctx.Request.Path.StartsWithSegments("/api") && !ctx.Response.HasStarted && IsSignInRequired(ex))
+    { ctx.Response.StatusCode = StatusCodes.Status401Unauthorized; }
+});
 
 var tools = new FfmpegTools();
 if (!tools.IsAvailable()) app.Logger.LogError("ffmpeg/ffprobe not found; jobs will fail until they are installed");
@@ -262,6 +271,8 @@ static object Summary(HostedJob j) => new
     j.State, j.Message, j.Progress, j.CreatedAt, j.UpdatedAt, j.FinishedAt, j.SourceCount, j.TakeCount, j.BytesDownloaded, j.BytesTotal, j.Error,
 };
 static bool LocalFolderSource_IsVideo(string name) => TakeSplitter.Sources.LocalFolderSource.VideoExtensions.Contains(Path.GetExtension(name));
+static bool IsSignInRequired(Exception ex) => ex is MicrosoftIdentityWebChallengeUserException or MsalUiRequiredException
+    || (ex.InnerException != null && IsSignInRequired(ex.InnerException));
 static string Sanitize(string? s) => new string((s ?? "").Where(c => !Path.GetInvalidFileNameChars().Contains(c) && c != '/' && c != '\\').ToArray()).Trim();
 
 sealed record NewJobRequest(string InputFolderId, string? OutputFolderName, string? Preset, string? Mode, double? HandleSeconds, string? NameTemplate, bool? AutoExport);
