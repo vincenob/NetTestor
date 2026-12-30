@@ -96,7 +96,7 @@ public sealed class Analyzer
             var inputArgs = inputs.ArgsFor(source, paths);
 
             FeatureTrack track;
-            if (!options.Force && cache.HasFeatures(key))
+            if (!options.Force && cache.HasFeatures(key) && FeatureTrack.IsCurrent(cache.FeaturesPath(key)))
             {
                 progress?.Report(new AnalysisProgress("features", source.Name, 1, "cached"));
                 track = FeatureTrack.Load(cache.FeaturesPath(key));

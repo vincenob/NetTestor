@@ -12,7 +12,7 @@ var root = new RootCommand("TakeSplitter: split raw camcorder recordings into on
 // ---- analyze ----
 var inputArg = new Argument<string>("input", "Folder or file to scan (a card's PRIVATE/AVCHD folder, a OneDrive sync folder, ...)");
 var projectOpt = new Option<string?>(new[] { "--project", "-o" }, "Project file to write (default: <input name>.takes.json in the current directory)");
-var presetOpt = new Option<string>("--preset", () => "narrative", $"Detection preset: {string.Join(", ", Preset.Names)}");
+var presetOpt = new Option<string>("--preset", () => "tape", $"Detection preset: {string.Join(", ", Preset.Names)}");
 var noProxyOpt = new Option<bool>("--no-proxy", "Skip building review proxies (faster; the review page cannot play video)");
 var forceOpt = new Option<bool>("--force", "Ignore cached features and proxies and re-analyze everything");
 var cacheDirOpt = new Option<string?>("--cache-dir", "Where to keep features and proxies (default: .takesplitter-cache next to the project)");

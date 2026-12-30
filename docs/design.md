@@ -28,21 +28,31 @@ modification times are close. Joined files become one `Source` with a continuous
 reads them through the concat demuxer.
 
 **Extract features.** `FeatureExtractor` runs ffmpeg once per source and streams raw output:
-32x18 grey frames at 5 fps (mean luma, 16-bin histogram distance to the previous frame) and mono
-16 kHz PCM in 100 ms windows (RMS and peak in dBFS). `ffprobe` packet timestamps give clock jumps.
+64x36 grey frames at the source frame rate (capped at 30) and mono 16 kHz PCM in 100 ms windows
+(RMS and peak in dBFS). Per frame it keeps the mean luma, the spatial standard deviation (near zero
+on a blank frame of any colour), the 32-bin histogram distance and the 8x6 block-mean distance to the
+previous frame, and for each of those a *step* ratio: the one-frame change divided by the change
+over 0.35 s on either side. A hard cut scores near 1; a pan, where the change accumulates frame by
+frame, scores well below. Decoding dominates the cost, so the full frame rate is free. `ffprobe`
+packet timestamps give clock jumps.
 Everything lands in a `FeatureTrack` cached under the project's cache directory, keyed by the files'
 path, size and mtime. `ProxyBuilder` writes a 360p H.264 proxy next to it.
 
 **Detect.** Each `IBoundaryDetector` turns the track into `BoundaryEvidence` with a time range, a
 signal name and a strength:
 
-| Signal    | What it sees                                              | Default weight (narrative) |
-|-----------|-----------------------------------------------------------|---------------------------:|
-| `pts`     | Presentation clock jumps inside a file: camera paused     | 1.0                        |
-| `clap`    | A transient that rises 18 dB over the floor and decays    | 0.9                        |
-| `black`   | Luma below 18 for at least 0.6 s                          | 0.8                        |
-| `silence` | RMS below -45 dBFS for at least 1.5 s                     | 0.5                        |
-| `visual`  | Histogram change above 0.45, not into or out of black     | 0.2                        |
+| Signal    | What it sees                                                                 | Weight (tape / narrative) |
+|-----------|------------------------------------------------------------------------------|--------------------------:|
+| `pts`     | Presentation clock jumps inside a file: camera paused                        | 1.0 / 1.0                 |
+| `visual`  | A hard cut: block or histogram change at least 1.5x anything within 0.4 s, and at least 75% of the change over 0.35 s on both sides | 1.0 / 0.6 |
+| `black`   | Blank frames (luma below 18, or spatial std-dev below 6: black, blue, grey) for 0.3 s (tape) or 0.6 s | 1.0 / 0.8 |
+| `silence` | RMS below -45 dBFS for at least 1.5 s                                        | 0 / 0.5                   |
+| `clap`    | A transient that rises 20 dB over the floor to above -12 dBFS and decays     | 0 / 0.9                   |
+
+The cut rule was tuned on three digitised Hi8/DV tapes (1999, 2001, 2006) by labelling cuts against
+frame contact sheets: 97% of the detections were real cuts and about 90% of the labelled cuts were
+found; the misses were cuts inside fast handheld motion. Audio level jumps at a cut turned out to be
+barely better than chance on home video, so the tape preset ignores audio entirely.
 
 **Segment.** `Segmenter` weights evidence by the preset, clusters evidence closer than the merge
 window, combines each cluster with a noisy-OR, and keeps clusters above the cut threshold. The

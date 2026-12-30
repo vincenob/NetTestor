@@ -13,7 +13,7 @@ public static class Detectors
 {
     public static IReadOnlyList<IBoundaryDetector> All() => new IBoundaryDetector[]
     {
-        new PtsDiscontinuityDetector(), new SilenceGapDetector(), new ClapDetector(), new BlackFrameDetector(), new VisualCutDetector(),
+        new PtsDiscontinuityDetector(), new SilenceGapDetector(), new ClapDetector(), new BlackFrameDetector(), new SceneCutDetector(),
     };
 
     public static List<BoundaryEvidence> RunAll(FeatureTrack track, Preset preset)

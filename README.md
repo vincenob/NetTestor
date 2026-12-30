@@ -18,13 +18,16 @@ Two ways to run it:
 
 1. **Scan.** Walk a folder (a card's `PRIVATE/AVCHD`, a OneDrive sync folder, anything), probe every
    video with `ffprobe`, and regroup spanned files into one logical recording.
-2. **Analyze.** Decode each recording once at low resolution and keep a small feature track: mean
-   luma and histogram change at 5 fps, RMS and peak audio level in 100 ms windows, and stream clock
+2. **Analyze.** Decode each recording once at low resolution and keep a small feature track per
+   frame: mean luma, how flat the picture is, histogram and block-mean change to the previous frame
+   and how step-like that change is, plus RMS and peak audio level in 100 ms windows and stream clock
    jumps. A 360p proxy is written for the review page. Both are cached, so changing thresholds later
    never touches the footage again.
 3. **Detect.** Five detectors turn features into boundary evidence: stream clock discontinuities,
-   silence gaps, slate claps, black frames, and visual cuts. A preset weights them, evidence close in
-   time is combined, and anything above the cut threshold becomes a cut.
+   hard scene cuts (a change that happens in one frame and is stable on both sides, which keeps pans
+   out), blank frames (black, or the blue of a capture device with no signal), silence gaps and slate
+   claps. A preset weights them, evidence close in time is combined, and anything above the cut
+   threshold becomes a cut.
 4. **Review.** A local web page shows the waveform, the proposed takes and the proxy video. Trim,
    split, merge, confirm, reject, label.
 5. **Export.** Each take becomes its own file, by default a lossless stream copy snapped to keyframes
@@ -46,7 +49,7 @@ alias takesplit='dotnet src/TakeSplitter.Cli/bin/Debug/net8.0/takesplit.dll'
 takesplit doctor                                   # checks ffmpeg
 samples/make-sample.sh samples/footage             # synthetic footage to play with
 
-takesplit analyze samples/footage --preset narrative -o shoot.takes.json
+takesplit analyze samples/footage --preset narrative -o shoot.takes.json   # the sample has claps; real tapes: --preset tape
 takesplit takes shoot.takes.json
 takesplit review shoot.takes.json                  # opens http://127.0.0.1:5123
 takesplit export shoot.takes.json --out takes --mode copy --handles 2 \
@@ -63,6 +66,7 @@ takesplit resegment shoot.takes.json --preset interview
 
 | Preset       | For                                          | Leans on                         |
 |--------------|----------------------------------------------|----------------------------------|
+| `tape`       | Camcorder tapes, home video: every take is a camera stop/start (default) | hard cuts, blank gaps, clock jumps; audio ignored |
 | `narrative`  | Scripted shoots with a slate                 | clock jumps, claps, black        |
 | `interview`  | Long sit-downs with pauses between questions | silence, clock jumps             |
 | `event`      | Theatre, ceremonies, long continuous takes   | long silence, black, 10 s minimum|

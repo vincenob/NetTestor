@@ -142,12 +142,12 @@ api.MapGet("/jobs", (ClaimsPrincipal user) => store.ForUser(TokenProviders.UserI
 api.MapPost("/jobs", (ClaimsPrincipal user, NewJobRequest req) =>
 {
     if (string.IsNullOrWhiteSpace(req.InputFolderId) || req.InputFolderId == "root") return Results.BadRequest(new { error = "choose a folder, not the whole drive" });
-    try { Preset.ByName(req.Preset ?? "narrative"); } catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+    try { Preset.ByName(req.Preset ?? "tape"); } catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
     var job = store.Create(new HostedJob
     {
         Id = JobStore.NewId(), UserId = TokenProviders.UserId(user), UserName = TokenProviders.UserName(user),
         InputFolderId = req.InputFolderId, OutputFolderName = Sanitize(req.OutputFolderName) is { Length: > 0 } n ? n : "Takes",
-        Preset = req.Preset ?? "narrative", Mode = req.Mode ?? "copy", HandleSeconds = Math.Clamp(req.HandleSeconds ?? 2, 0, 30),
+        Preset = req.Preset ?? "tape", Mode = req.Mode ?? "copy", HandleSeconds = Math.Clamp(req.HandleSeconds ?? 2, 0, 30),
         NameTemplate = string.IsNullOrWhiteSpace(req.NameTemplate) ? NameTemplate.Default : req.NameTemplate!, AutoExport = req.AutoExport ?? true,
     });
     runner.Enqueue(job, user);

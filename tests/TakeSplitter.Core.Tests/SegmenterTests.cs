@@ -22,11 +22,11 @@ public class SegmenterTests
     [Fact]
     public void Weak_evidence_alone_is_below_threshold_but_combines()
     {
-        var preset = Preset.Narrative(); // visual weight 0.2, silence 0.5, threshold 0.6
-        Assert.Empty(Segmenter.FindCuts(new[] { BoundaryEvidence.Point(10, Signals.VisualCut, 1.0) }, preset));
+        var preset = Preset.Narrative(); // visual weight 0.6, silence 0.5, clap 0.9, threshold 0.6
+        Assert.Empty(Segmenter.FindCuts(new[] { BoundaryEvidence.Point(10, Signals.VisualCut, 0.5) }, preset));
         var combined = Segmenter.FindCuts(new[]
         {
-            BoundaryEvidence.Point(10, Signals.VisualCut, 1.0),
+            BoundaryEvidence.Point(10, Signals.VisualCut, 0.5),
             new BoundaryEvidence(9, 12, Signals.Silence, 1.0),
             BoundaryEvidence.Point(12.5, Signals.Clap, 0.5),
         }, preset);
